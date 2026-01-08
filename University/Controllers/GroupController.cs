@@ -7,6 +7,7 @@ using Microsoft.Identity.Client;
 using University.Entities;
 using System.Net;
 using University.DAL.Repositories.Concrete.EFCore;
+using University.DAL.UnitOfWork.Abstract;
 namespace University.Controllers
 {
     [Route("api/[controller]/[action]")]
@@ -14,18 +15,18 @@ namespace University.Controllers
     public class GroupController : ControllerBase
     {
         private readonly IMapper _mapper;
-        private readonly IGroupRepository _groupRepository;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public GroupController(IMapper mapper, IGroupRepository groupRepository)
+        public GroupController(IMapper mapper, IUnitOfWork unitOfWork)
         {
             _mapper = mapper;
-            _groupRepository = groupRepository;
+            _unitOfWork=unitOfWork;
         }
 
         [HttpGet]
         public async Task<ActionResult<List<GetGroupDto>>> GetAllGroups(int page = 1, int size = 10)
         {
-            var groups = await _groupRepository.GetAllPaginatedAsync(page, size);
+            var groups = await _unitOfWork.GroupRepository.GetAllPaginatedAsync(page, size);
 
             var groupDtos = _mapper.Map<List<GetGroupDto>>(groups);
 
@@ -35,7 +36,7 @@ namespace University.Controllers
         [HttpGet]
         public async Task<ActionResult<GetGroupDto>>GetByIdGroup(int id)
         {
-            var group=await _groupRepository.Get(g=>g.Id==id);
+            var group=await _unitOfWork.GroupRepository.Get(g=>g.Id==id);
             if (group != null)
             {
                 return Ok(_mapper.Map<GetGroupDto>(group));
@@ -50,21 +51,21 @@ namespace University.Controllers
         public async Task<IActionResult> CreateGroup(CreateGroupDto createGroupDto)
         {
             var group = _mapper.Map<Group>(createGroupDto);
-            await _groupRepository.AddGroupAsync(group);
-            _groupRepository.SaveChangesAsync();
+            await _unitOfWork.GroupRepository.AddAsync(group);
+            _unitOfWork.SaveChangesAsync();
             return Ok();
         }
     
         [HttpPut]
         public async Task<IActionResult> UpdateGroup(int id, UpdateGroupDto updateGroupDto)
         {
-            var group = await _groupRepository.Get(g => g.Id == id);
+            var group = await _unitOfWork.GroupRepository.Get(g => g.Id == id);
             if (group!= null)
             {
                 group.Name = updateGroupDto.Name;
                 group.Description = updateGroupDto.Description;
                 group.UpdatedAt = DateTime.UtcNow;
-                _groupRepository.SaveChangesAsync();
+                _unitOfWork.SaveChangesAsync();
             return Ok();
             }
             return BadRequest(new
@@ -76,13 +77,13 @@ namespace University.Controllers
         [HttpDelete]
         public async Task<IActionResult> DeleteGroup(int id)
         {
-            var group = await _groupRepository.Get(g=>g.Id==id);
+            var group = await _unitOfWork.GroupRepository.Get(g=>g.Id==id);
             if (group == null)
             {
                 return NotFound();
             }
-            _groupRepository.DeleteGroup(group.Id);
-            _groupRepository.SaveChangesAsync();
+            _unitOfWork.GroupRepository.Delete(group.Id);
+            _unitOfWork.SaveChangesAsync();
             return NoContent();
         }
     }
